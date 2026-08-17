@@ -1,38 +1,42 @@
 import { useEffect, useState } from "react";
-import { fetchTracks } from "../services/api";
-import TrackCard from "../components/TrackCard";
 import Navbar from "../components/Navbar";
-
-const KEY = "mw_playlists_v1";
-
-function loadPlaylists() {
-  try { return JSON.parse(localStorage.getItem(KEY) || "[]"); }
-  catch { return []; }
-}
-function savePlaylists(pl) {
-  localStorage.setItem(KEY, JSON.stringify(pl));
-}
+import { createPlaylist, listPlaylists } from "../services/api";
+import { useNavigate } from "react-router-dom";
 
 export default function Library() {
-  const [tracks, setTracks] = useState([]);
-  const [playlists, setPlaylists] = useState(loadPlaylists());
+  const [playlists, setPlaylists] = useState([]);
   const [name, setName] = useState("");
+  const [err, setErr] = useState("");
+  const navigate = useNavigate();
 
-  useEffect(() => { fetchTracks("").then(setTracks).catch(()=>setTracks([])); }, []);
-
-  const create = () => {
-    if (!name.trim()) return;
-    const next = [...playlists, { id: crypto.randomUUID(), name: name.trim(), trackIds: [] }];
-    setPlaylists(next);
-    savePlaylists(next);
-    setName("");
+  const load = async () => {
+    try {
+      setErr("");
+      const data = await listPlaylists();
+      setPlaylists(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setErr(e?.message || String(e));
+      setPlaylists([]);
+    }
   };
 
-  const addToFirst = (trackId) => {
-    if (playlists.length === 0) return;
-    const next = playlists.map((p, i) => i === 0 ? { ...p, trackIds: [...new Set([...p.trackIds, trackId])] } : p);
-    setPlaylists(next);
-    savePlaylists(next);
+  useEffect(() => {
+    load();
+  }, []);
+
+  const create = async () => {
+    const n = name.trim();
+    if (!n) return;
+
+    try {
+      setErr("");
+      const created = await createPlaylist(n);
+      setName("");
+      // show new playlist at top
+      setPlaylists((p) => [created, ...p]);
+    } catch (e) {
+      setErr(e?.message || String(e));
+    }
   };
 
   return (
@@ -40,63 +44,67 @@ export default function Library() {
       <Navbar />
 
       <div className="content">
-        <div className="glass" style={{padding: 16}}>
+        <div className="glass" style={{ padding: 16 }}>
           <div className="section-head">
             <h2>Your Library</h2>
-            <span className="badge">Playlists (Local)</span>
+            <span className="badge">Playlists</span>
           </div>
 
-          <div style={{display:"flex", gap: 10}}>
+          <div style={{ display: "flex", gap: 10 }}>
             <input
               value={name}
-              onChange={(e)=>setName(e.target.value)}
+              onChange={(e) => setName(e.target.value)}
               placeholder="New playlist name"
               style={{
-                flex:1, padding:"10px 12px", borderRadius: 14,
-                border:"1px solid rgba(255,255,255,0.10)",
-                background:"rgba(255,255,255,0.06)", color:"#fff"
+                flex: 1,
+                padding: "10px 12px",
+                borderRadius: 14,
+                border: "1px solid rgba(255,255,255,0.10)",
+                background: "rgba(255,255,255,0.06)",
+                color: "#fff",
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") create();
               }}
             />
-            <button className="btn" onClick={create}>Create</button>
+            <button className="btn" onClick={create}>
+              Create
+            </button>
           </div>
 
-          <div style={{height: 12}} />
+          <div style={{ height: 12 }} />
+
+          {err ? <p style={{ color: "tomato" }}>{err}</p> : null}
 
           {playlists.length === 0 ? (
-            <p style={{color:"var(--muted)"}}>No playlists yet. Create one above.</p>
+            <p style={{ color: "var(--muted)" }}>
+              No playlists yet. Create one above.
+            </p>
           ) : (
-            <div style={{display:"flex", gap: 10, flexWrap:"wrap"}}>
-              {playlists.map(p => (
-                <div key={p.id} className="glass" style={{padding: 12, minWidth: 220}}>
-                  <div style={{fontWeight: 800}}>{p.name}</div>
-                  <div style={{color:"var(--muted)", fontSize: 13}}>{p.trackIds.length} songs</div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {playlists.map((p) => (
+                <div
+                  key={p.id}
+                  className="glass"
+                  style={{ padding: 12, minWidth: 220, cursor: "pointer" }}
+                  onClick={() => navigate(`/playlist/${p.id}`)}
+                  title="Open playlist"
+                >
+                  <div style={{ fontWeight: 800 }}>{p.name}</div>
+                  <div style={{ color: "var(--muted)", fontSize: 13 }}>
+                    Open
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="section">
-          <div className="section-head">
-            <h2>Add songs to first playlist (demo)</h2>
-            <span className="badge">Tap a card to play • Button adds</span>
-          </div>
-
-          <div className="row">
-            {tracks.slice(0, 12).map(t => (
-              <div key={t.id} style={{position:"relative"}}>
-                <TrackCard track={t} queue={tracks} />
-                <button
-                  className="btn"
-                  style={{position:"absolute", top: 10, right: 10}}
-                  onClick={(e)=>{ e.stopPropagation(); addToFirst(t.id); }}
-                >
-                  + Playlist
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+        {/* NOTE:
+           Hapa hatuongezi “add songs” section tena,
+           kwa sababu song adding itafanyika kupitia Player “Add to playlist” icon
+           kama ulivyoomba.
+        */}
       </div>
     </div>
   );

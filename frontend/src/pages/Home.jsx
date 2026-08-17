@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import TrackCard from "../components/TrackCard";
 import PlaylistCard from "../components/PlaylistCard";
+import GenreTabs from "../components/GenreTabs";
 import {
   spotifyTopPlaylist,
   spotifyNewReleases,
@@ -156,6 +157,9 @@ export default function Home() {
       <Navbar />
 
       <div className="content">
+        <GenreTabs />
+  <div style={{ height: 12 }} />
+
         {/* ✅ HERO SLIDESHOW */}
         <div
           className="hero glass"

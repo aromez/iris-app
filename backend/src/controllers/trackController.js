@@ -1,13 +1,31 @@
-import { tracks } from "../config/db.js";
+// backend/src/controllers/trackController.js
+import fetch from "node-fetch";
+export async function listTracks(req, res) {
+  try {
+    const q = (req.query.query || "").trim();
+    if (!q) return res.json([]);
 
-export function listTracks(req, res) {
-  const q = (req.query.query || "").toLowerCase().trim();
-  if (!q) return res.json(tracks);
+    const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}`;
 
-  const filtered = tracks.filter(t =>
-    t.title.toLowerCase().includes(q) ||
-    t.artist.toLowerCase().includes(q)
-  );
+    const r = await fetch(url);
+    if (!r.ok) {
+      throw new Error(`Deezer failed: ${r.status}`);
+    }
 
-  res.json(filtered);
+    const data = await r.json();
+
+    const results = (data.data || []).map(item => ({
+      id: item.id,
+      title: item.title,
+      artist: item.artist?.name,
+      album: item.album?.title,
+      cover: item.album?.cover_medium,
+      preview: item.preview
+    }));
+
+    res.json(results);
+  } catch (err) {
+    console.error("TRACK SEARCH ERROR:", err);
+    res.status(500).json({ error: "track search failed" });
+  }
 }

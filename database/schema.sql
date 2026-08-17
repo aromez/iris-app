@@ -1,29 +1,40 @@
--- Optional schema if you later move from demo array to real DB
+PRAGMA foreign_keys = ON;
 
-CREATE TABLE artists (
-  id SERIAL PRIMARY KEY,
+-- Artists table
+CREATE TABLE IF NOT EXISTS artists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL
 );
 
-CREATE TABLE tracks (
-  id SERIAL PRIMARY KEY,
+-- Tracks table (optional demo table)
+CREATE TABLE IF NOT EXISTS tracks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
-  artist_id INT REFERENCES artists(id),
+  artist_id INTEGER,
   genre TEXT,
-  duration_sec INT,
+  duration_sec INTEGER,
   cover_url TEXT,
-  audio_url TEXT NOT NULL
+  audio_url TEXT,
+  FOREIGN KEY (artist_id) REFERENCES artists(id)
 );
 
-CREATE TABLE playlists (
-  id SERIAL PRIMARY KEY,
+-- Playlists table
+CREATE TABLE IF NOT EXISTS playlists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT NOW()
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE playlist_tracks (
-  playlist_id INT REFERENCES playlists(id),
-  track_id INT REFERENCES tracks(id),
-  position INT,
-  PRIMARY KEY (playlist_id, track_id)
+-- Playlist Tracks table (for Deezer tracks)
+CREATE TABLE IF NOT EXISTS playlist_tracks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  playlist_id INTEGER NOT NULL,
+  track_id TEXT NOT NULL,         -- Deezer track id
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  cover TEXT,
+  preview TEXT,
+  added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(playlist_id, track_id),
+  FOREIGN KEY (playlist_id) REFERENCES playlists(id) ON DELETE CASCADE
 );

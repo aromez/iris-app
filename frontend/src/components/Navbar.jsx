@@ -1,7 +1,11 @@
 import React from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { usePlayer } from "../context/PlayerContext";
 
 export default function Navbar() {
+  const { recentPlaylists } = usePlayer();
+  const navigate = useNavigate();
+
   return (
     <>
       {/* SIDEBAR */}
@@ -11,38 +15,43 @@ export default function Navbar() {
         <NavLink className={({ isActive }) => `navitem ${isActive ? "active" : ""}`} to="/">
           Home
         </NavLink>
+
+        {/* NOTE: search link unaweza kuacha au kuondoa. Hii sio ile top search bar. */}
         <NavLink className={({ isActive }) => `navitem ${isActive ? "active" : ""}`} to="/search">
           Search
         </NavLink>
+
         <NavLink className={({ isActive }) => `navitem ${isActive ? "active" : ""}`} to="/library">
           Library
         </NavLink>
 
         <div className="recently">
           <div className="badge">Recently Played</div>
-          <div className="recent-grid">
-            <div className="recent-card">
-              <div className="thumb" />
-              <div className="meta" style={{ marginTop: 8 }}>Playlist A</div>
+
+          {recentPlaylists && recentPlaylists.length ? (
+            <div className="recent-grid">
+              {recentPlaylists.map((p) => (
+                <div
+                  key={p.id}
+                  className="recent-card"
+                  style={{ cursor: "pointer" }}
+                  title="Open playlist"
+                  onClick={() => navigate(`/playlist/${p.id}`)}
+                >
+                  <div className="thumb" />
+                  <div className="meta" style={{ marginTop: 8 }}>
+                    {p.name}
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="recent-card">
-              <div className="thumb" />
-              <div className="meta" style={{ marginTop: 8 }}>Playlist B</div>
+          ) : (
+            <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 10 }}>
+              No recent playlists yet.
             </div>
-          </div>
+          )}
         </div>
       </aside>
-
-      {/* TOP BAR */}
-      <div className="navbar glass">
-        <span className="badge">Music only • No ads</span>
-
-        <div className="searchbox">
-          <input placeholder="Search songs, artists, albums..." />
-        </div>
-
-        <div className="userpill">≡</div>
-      </div>
     </>
   );
 }

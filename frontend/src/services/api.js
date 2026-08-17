@@ -1,4 +1,4 @@
-// src/services/api.js
+// frontend/src/services/api.js
 
 /**
  * ✅ Backend base
@@ -12,7 +12,7 @@ const BACKEND =
   (typeof import.meta !== "undefined" &&
     import.meta.env &&
     import.meta.env.VITE_BACKEND) ||
-  "/api"; // ✅ default: works best with Vite proxy
+  "/api";
 
 // ✅ optional debug: set VITE_API_DEBUG=true
 const API_DEBUG =
@@ -28,13 +28,12 @@ async function readBody(res) {
   try {
     return JSON.parse(text);
   } catch {
-    return text; // return raw string if not JSON
+    return text; // raw string if not JSON
   }
 }
 
 // helper: build full url
 function urlFor(path) {
-  // BACKEND inaweza kuwa "/api" au "http://localhost:5000/api"
   const base = BACKEND.endsWith("/") ? BACKEND.slice(0, -1) : BACKEND;
   const p = path.startsWith("/") ? path : `/${path}`;
   return `${base}${p}`;
@@ -44,15 +43,12 @@ function urlFor(path) {
 async function request(path, options = {}) {
   const url = urlFor(path);
 
-  // ✅ Increased default timeout (helps when API is slow)
-  const timeoutMs = options.timeoutMs ?? 30000; // was 15000
+  const timeoutMs = options.timeoutMs ?? 30000;
   const controller = new AbortController();
   const t = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    if (API_DEBUG) {
-      console.log("[API] ->", options.method || "GET", url);
-    }
+    if (API_DEBUG) console.log("[API] ->", options.method || "GET", url);
 
     const r = await fetch(url, {
       method: options.method || "GET",
@@ -65,9 +61,7 @@ async function request(path, options = {}) {
 
     const body = await readBody(r);
 
-    if (API_DEBUG) {
-      console.log("[API] <-", r.status, url, body);
-    }
+    if (API_DEBUG) console.log("[API] <-", r.status, url, body);
 
     if (!r.ok) {
       const msg =
@@ -80,7 +74,6 @@ async function request(path, options = {}) {
 
     return body;
   } catch (err) {
-    // Make abort error readable
     if (err?.name === "AbortError") {
       throw new Error(`${path} failed (timeout ${timeoutMs}ms)`);
     }
@@ -105,28 +98,31 @@ export function spotifyNewReleases(country = "US", limit = 12) {
 }
 
 export function spotifyArtist(id) {
-  return request(`/spotify/artist/${id}`);
+  return request(`/spotify/artist/${encodeURIComponent(id)}`);
 }
 
 export function spotifyArtistTopTracks(id, limit = 10) {
-  return request(`/spotify/artist/${id}/top-tracks?limit=${limit}`);
+  return request(
+    `/spotify/artist/${encodeURIComponent(id)}/top-tracks?limit=${limit}`
+  );
 }
 
 export function spotifyArtistAlbums(id, limit = 12) {
-  return request(`/spotify/artist/${id}/albums?limit=${limit}`);
+  return request(
+    `/spotify/artist/${encodeURIComponent(id)}/albums?limit=${limit}`
+  );
 }
 
 export function spotifyAlbum(id) {
-  return request(`/spotify/album/${id}`);
+  return request(`/spotify/album/${encodeURIComponent(id)}`);
 }
 
 export function spotifyAlbumTracks(id) {
-  return request(`/spotify/album/${id}/tracks`);
+  return request(`/spotify/album/${encodeURIComponent(id)}/tracks`);
 }
 
 /* =========================================
    ✅ SEARCH (tracks + albums + artists)
-   Backend: GET /api/spotify/search?q=...
 ========================================= */
 
 export function spotifySearch(q = "", limit = 12) {
@@ -135,7 +131,6 @@ export function spotifySearch(q = "", limit = 12) {
 
 /* =========================================
    ✅ RANDOM WORLDWIDE MIX
-   Backend: GET /api/spotify/random-world
 ========================================= */
 
 export function spotifyRandomWorld(countries = 4, perCountry = 8) {
@@ -145,8 +140,17 @@ export function spotifyRandomWorld(countries = 4, perCountry = 8) {
 }
 
 /* =========================================
+   ✅ TRENDING (country-based)
+   Backend: GET /api/spotify/trending?country=TZ&limit=24
+========================================= */
+export function spotifyTrending(country = "TZ", limit = 24) {
+  return request(
+    `/spotify/trending?country=${encodeURIComponent(country)}&limit=${limit}`
+  );
+}
+
+/* =========================================
    ✅ YOUTUBE (full song playback)
-   Backend: GET /api/youtube/search?q=...
 ========================================= */
 
 export function youtubeSearch(q = "") {
@@ -159,20 +163,44 @@ export function youtubeSearchTrack(artist = "", title = "") {
 }
 
 /* =========================================
-   ✅ FALLBACK exports (avoid UI crashes)
+   ✅ PLAYLISTS (DB backed)
 ========================================= */
 
-export async function fetchTracks(_query = "") {
-  return [];
+export function listPlaylists() {
+  return request("/playlists");
 }
 
-export function streamUrl(track) {
-  // fallback preview audio (if available)
-  return track?.preview_url || null;
+export function createPlaylist(name) {
+  return request("/playlists", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function getPlaylist(id) {
+  return request(`/playlists/${encodeURIComponent(id)}`);
+}
+
+export function addTrackToPlaylist(playlistId, track) {
+  return request(`/playlists/${encodeURIComponent(playlistId)}/tracks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ track }),
+  });
+}
+
+export function removeTrackFromPlaylist(playlistId, trackId) {
+  return request(
+    `/playlists/${encodeURIComponent(playlistId)}/tracks/${encodeURIComponent(
+      trackId
+    )}`,
+    { method: "DELETE" }
+  );
 }
 
 /* =========================================
-   ✅ LYRICS (FIXED)
+   ✅ LYRICS (plain / unsynced)
    Backend: GET /api/spotify/lyrics?artist=...&title=...
 ========================================= */
 
@@ -182,3 +210,27 @@ export const fetchLyrics = (artist, title) =>
       artist
     )}&title=${encodeURIComponent(title)}`
   );
+
+/* =========================================
+   ✅ SYNCED LYRICS (LRC) - NO KEYS
+   Backend: GET /api/lyrics/synced?artist=...&title=...&durationMs=...
+========================================= */
+
+export function fetchSyncedLyrics(artist = "", title = "", durationMs) {
+  const base =
+    `/lyrics/synced?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`;
+  const extra = durationMs ? `&durationMs=${encodeURIComponent(durationMs)}` : "";
+  return request(base + extra);
+}
+
+/* =========================================
+   ✅ FALLBACK exports (avoid UI crashes)
+========================================= */
+
+export async function fetchTracks(_query = "") {
+  return [];
+}
+
+export function streamUrl(track) {
+  return track?.preview_url || null;
+}
